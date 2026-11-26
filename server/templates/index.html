@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anti-Cheating System</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --bg:#f0f4f8; --white:#ffffff; --border:#e2e8f0; --text:#1a202c; --text2:#718096;
+  --blue:#3b82f6; --blue-light:#eff6ff; --green:#10b981; --green-light:#ecfdf5;
+  --red:#ef4444; --red-light:#fef2f2; --orange:#f59e0b; --orange-light:#fffbeb;
+  --purple:#8b5cf6; --purple-light:#f5f3ff;
+  --shadow:0 1px 3px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04);
+  --th-bg:#f8fafc; --td-border:#f1f5f9; --input-bg:#ffffff; --input-disabled:#f8fafc;
+  --legend-bg:#f8fafc; --inactive-badge:#f1f5f9;
+}
+body.dark {
+  --bg:#0f1117; --white:#1a1d27; --border:#2d3148; --text:#e8eaf0; --text2:#8b92b0;
+  --blue-light:#1a2540; --green-light:#0d2420; --red-light:#2a1218; --orange-light:#251c0d;
+  --purple-light:#1e1535;
+  --shadow:0 1px 3px rgba(0,0,0,0.4),0 1px 2px rgba(0,0,0,0.3);
+  --th-bg:#13161f; --td-border:#1e2235; --input-bg:#13161f; --input-disabled:#13161f;
+  --legend-bg:#13161f; --inactive-badge:#1e2235;
+}
+body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; transition:background 0.3s, color 0.3s; }
+*, *::before, *::after { transition: background-color 0.3s, border-color 0.3s, color 0.3s, box-shadow 0.3s; }
+
+/* THEME TOGGLE */
+.theme-toggle { display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none; }
+.theme-toggle-label { font-size:12px; font-weight:600; color:var(--text2); }
+.toggle-track { position:relative; width:48px; height:26px; background:#cbd5e0; border-radius:13px; transition:background 0.3s; flex-shrink:0; }
+body.dark .toggle-track { background:var(--purple); }
+.toggle-thumb { position:absolute; top:3px; left:3px; width:20px; height:20px; background:white; border-radius:50%; transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; align-items:center; justify-content:center; font-size:11px; box-shadow:0 1px 4px rgba(0,0,0,0.2); }
+body.dark .toggle-thumb { transform:translateX(22px); }
+#alert-overlay { display:none; position:fixed; inset:0; background:rgba(239,68,68,0.2); z-index:100; pointer-events:none; }
+#alert-overlay.active { display:block; animation:flashRed 1.5s ease forwards; }
+@keyframes flashRed { 0%{opacity:0} 20%{opacity:1} 80%{opacity:1} 100%{opacity:0} }
+.wrap { max-width:1100px; margin:0 auto; padding:24px 20px; }
+
+/* HEADER */
+header { display:flex; align-items:center; justify-content:space-between; background:var(--white); border-radius:16px; padding:18px 24px; box-shadow:var(--shadow); margin-bottom:18px; flex-wrap:wrap; gap:12px; }
+.logo { display:flex; align-items:center; gap:12px; }
+.logo-icon { width:44px; height:44px; background:var(--blue); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:22px; }
+.logo h1 { font-size:18px; font-weight:700; }
+.logo p { font-size:12px; color:var(--text2); margin-top:2px; }
+.header-right { display:flex; align-items:center; gap:10px; }
+.live-badge { display:flex; align-items:center; gap:8px; background:var(--green-light); color:var(--green); font-size:13px; font-weight:600; padding:8px 16px; border-radius:20px; border:1px solid #a7f3d0; }
+.live-badge.inactive { background:var(--inactive-badge); color:var(--text2); border-color:var(--border); }
+.live-dot { width:8px; height:8px; border-radius:50%; background:var(--green); animation:blink 1.2s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ADMIN PANEL */
+.admin-panel { background:var(--white); border-radius:16px; padding:18px 24px; box-shadow:var(--shadow); margin-bottom:18px; border-left:4px solid var(--purple); }
+.admin-title { font-size:13px; font-weight:700; color:var(--purple); margin-bottom:14px; display:flex; align-items:center; gap:6px; }
+.admin-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+.admin-field { display:flex; flex-direction:column; gap:5px; }
+.input-label { font-size:11px; font-weight:600; color:var(--text2); text-transform:uppercase; letter-spacing:0.5px; }
+
+/* Duration field highlighted */
+.admin-field.duration-field .input-label { color:var(--purple); }
+.admin-field.duration-field .input {
+  border-color:var(--purple);
+  background:var(--purple-light);
+  font-weight:700;
+  color:var(--purple);
+}
+.admin-field.duration-field .input:focus { border-color:#7c3aed; box-shadow:0 0 0 3px rgba(139,92,246,0.15); }
+.admin-field.duration-field .input:disabled { background:#ede9fe; color:#7c3aed; opacity:0.8; }
+.duration-hint { font-size:10px; color:var(--purple); margin-top:3px; opacity:0.8; }
+
+.input { width:100%; font-family:'DM Sans',sans-serif; font-size:13px; padding:10px 12px; border:1.5px solid var(--border); border-radius:8px; color:var(--text); background:var(--input-bg); outline:none; transition:border-color 0.15s, box-shadow 0.15s; }
+.input:focus { border-color:var(--purple); }
+.input:disabled { background:var(--input-disabled); color:var(--text2); cursor:not-allowed; }
+.admin-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.exam-info { font-size:12px; color:var(--text2); display:flex; gap:16px; flex-wrap:wrap; }
+.exam-info span { display:flex; align-items:center; gap:4px; font-weight:600; }
+.exam-info span strong { color:var(--text); }
+
+/* ACTIVATE BUTTON */
+.btn-activate { font-family:'DM Sans',sans-serif; font-size:14px; font-weight:700; padding:11px 28px; border-radius:10px; border:none; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; gap:8px; }
+.btn-activate.off { background:var(--green); color:white; box-shadow:0 4px 12px rgba(16,185,129,0.35); }
+.btn-activate.off:hover { background:#059669; transform:translateY(-1px); }
+.btn-activate.on { background:var(--red); color:white; box-shadow:0 4px 12px rgba(239,68,68,0.35); }
+.btn-activate.on:hover { background:#dc2626; transform:translateY(-1px); }
+
+/* TIMER */
+.timer-bar { background:var(--white); border-radius:14px; padding:14px 20px; box-shadow:var(--shadow); margin-bottom:18px; display:none; }
+.timer-bar.show { display:block; }
+.timer-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.timer-label { font-size:12px; font-weight:600; color:var(--text2); }
+.timer-meta { font-size:11px; color:var(--text2); font-weight:500; }
+.timer-countdown { font-family:'DM Mono',monospace; font-size:20px; font-weight:700; color:var(--blue); }
+.timer-countdown.warning { color:var(--orange); }
+.timer-countdown.critical { color:var(--red); animation:blink 0.8s infinite; }
+.progress-track { height:8px; background:var(--border); border-radius:4px; overflow:hidden; }
+.progress-fill { height:100%; background:var(--blue); border-radius:4px; transition:width 1s linear; }
+.progress-fill.warning { background:var(--orange); }
+.progress-fill.critical { background:var(--red); }
+
+/* ALERT */
+#alert-banner { display:none; align-items:center; gap:12px; background:var(--red); color:white; padding:14px 20px; border-radius:12px; margin-bottom:16px; font-weight:600; font-size:14px; animation:shake 0.4s ease; }
+#alert-banner.show { display:flex; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+/* STATS */
+.stats { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:18px; }
+.stat { background:var(--white); border-radius:14px; padding:18px 20px; box-shadow:var(--shadow); border-top:3px solid transparent; transition:transform 0.2s; }
+.stat:hover { transform:translateY(-2px); }
+.stat.blue{border-color:var(--blue)} .stat.green{border-color:var(--green)} .stat.red{border-color:var(--red)} .stat.orange{border-color:var(--orange)}
+.stat-icon { font-size:22px; margin-bottom:8px; }
+.stat-num { font-size:32px; font-weight:700; line-height:1; margin-bottom:4px; }
+.stat.blue .stat-num{color:var(--blue)} .stat.green .stat-num{color:var(--green)} .stat.red .stat-num{color:var(--red)} .stat.orange .stat-num{color:var(--orange)}
+.stat-label { font-size:13px; color:var(--text2); font-weight:500; }
+
+/* MAIN */
+.main { display:grid; grid-template-columns:1fr 300px; gap:16px; }
+.card { background:var(--white); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; }
+.card-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); }
+.card-title { font-size:14px; font-weight:700; }
+.btn { font-family:'DM Sans',sans-serif; font-size:13px; font-weight:600; padding:8px 16px; border-radius:8px; border:none; cursor:pointer; transition:all 0.15s; }
+.btn:disabled { opacity:0.4; cursor:not-allowed; }
+.btn-blue{background:var(--blue);color:white} .btn-blue:hover:not(:disabled){background:#2563eb}
+.btn-green{background:var(--green);color:white} .btn-green:hover:not(:disabled){background:#059669}
+.btn-red{background:var(--red-light);color:var(--red);border:1px solid #fecaca} .btn-red:hover:not(:disabled){background:#fee2e2}
+
+/* TABLE */
+table { width:100%; border-collapse:collapse; }
+th { padding:11px 16px; text-align:left; font-size:11px; font-weight:600; color:var(--text2); text-transform:uppercase; letter-spacing:0.8px; background:var(--th-bg); border-bottom:1px solid var(--border); }
+td { padding:13px 16px; font-size:13px; border-bottom:1px solid var(--td-border); vertical-align:middle; }
+tr:last-child td { border-bottom:none; }
+tr.suspect-row td { background:var(--red-light); }
+tr.new-row { animation:slideIn 0.3s ease; }
+@keyframes slideIn { from{opacity:0;transform:translateX(-10px)} to{opacity:1} }
+.device-name { font-weight:700; font-size:14px; }
+.badge { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; padding:4px 10px; border-radius:6px; }
+.badge-wifi{background:var(--blue-light);color:var(--blue)} .badge-bt{background:var(--purple-light);color:#7c3aed} .badge-hotspot{background:var(--red-light);color:var(--red)}
+.signal-wrap { display:flex; align-items:center; gap:8px; }
+.signal-bars { display:flex; align-items:flex-end; gap:2px; height:16px; }
+.signal-bar { width:4px; border-radius:2px; }
+.sig-strong .signal-bar{background:var(--red)} .sig-medium .signal-bar{background:var(--orange)} .sig-weak .signal-bar{background:#cbd5e0}
+.signal-text { font-size:12px; font-family:'DM Mono',monospace; font-weight:500; }
+.sig-strong .signal-text{color:var(--red)} .sig-medium .signal-text{color:var(--orange)} .sig-weak .signal-text{color:var(--text2)}
+.signal-legend { display:flex; gap:16px; padding:10px 16px; background:var(--legend-bg); border-top:1px solid var(--border); font-size:11px; color:var(--text2); align-items:center; flex-wrap:wrap; }
+.leg-item { display:flex; align-items:center; gap:5px; }
+.leg-dot { width:8px; height:8px; border-radius:50%; }
+.status-ok { display:inline-flex; align-items:center; gap:4px; color:var(--green); font-size:12px; font-weight:600; }
+.status-bad { display:inline-flex; align-items:center; gap:4px; color:var(--red); font-size:12px; font-weight:600; background:var(--red-light); padding:3px 8px; border-radius:6px; }
+.export-row { padding:14px 16px; border-top:1px solid var(--border); display:flex; gap:8px; }
+
+/* RIGHT COL */
+.right-col { display:flex; flex-direction:column; gap:16px; }
+.log-body { padding:12px 16px; max-height:260px; overflow-y:auto; font-family:'DM Mono',monospace; font-size:12px; line-height:1.9; }
+.log-body::-webkit-scrollbar{width:3px} .log-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.log-line { display:flex; gap:8px; }
+.log-time{color:var(--text2);flex-shrink:0} .log-ok{color:var(--green)} .log-warn{color:var(--orange)} .log-danger{color:var(--red);font-weight:600} .log-info{color:var(--blue)}
+
+/* IDLE SCREEN */
+.idle-msg { padding:40px 20px; text-align:center; color:var(--text2); }
+.idle-msg .idle-icon { font-size:48px; margin-bottom:12px; }
+.idle-msg p { font-size:14px; }
+
+/* AUTO-EXPORT TOAST */
+.toast { position:fixed; bottom:24px; right:24px; background:#1a202c; color:white; padding:14px 20px; border-radius:12px; font-size:13px; font-weight:600; display:none; align-items:center; gap:10px; z-index:200; box-shadow:0 8px 24px rgba(0,0,0,0.2); }
+.toast.show { display:flex; animation:toastIn 0.3s ease; }
+@keyframes toastIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+@media(max-width:900px){
+  .admin-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:800px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .main{grid-template-columns:1fr}
+}
+@media(max-width:500px){
+  .admin-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="alert-overlay"></div>
+<div class="toast" id="toast">✅ <span id="toast-msg">CSV exporté automatiquement !</span></div>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon" style="width:54px;height:54px;background:none;border-radius:0;padding:0;overflow:visible;">
+        <svg width="54" height="54" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="bgGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#0d2340"/>
+              <stop offset="100%" stop-color="#060e1a"/>
+            </radialGradient>
+            <radialGradient id="shieldGrad" cx="50%" cy="35%" r="65%">
+              <stop offset="0%" stop-color="#1f6feb"/>
+              <stop offset="100%" stop-color="#0a1f3d"/>
+            </radialGradient>
+            <radialGradient id="coreGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#79c0ff"/>
+              <stop offset="100%" stop-color="#1f6feb"/>
+            </radialGradient>
+            <radialGradient id="glowBg" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.15"/>
+              <stop offset="100%" stop-color="#58a6ff" stop-opacity="0"/>
+            </radialGradient>
+            <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="softglow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="6" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="shieldShadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#58a6ff" flood-opacity="0.4"/>
+            </filter>
+            <style>
+              .pulse1 { animation: pulseRing 2.4s ease-out infinite; transform-origin: 100px 100px; }
+              .pulse2 { animation: pulseRing 2.4s ease-out 0.8s infinite; transform-origin: 100px 100px; }
+              .pulse3 { animation: pulseRing 2.4s ease-out 1.6s infinite; transform-origin: 100px 100px; }
+              @keyframes pulseRing { 0%{opacity:0.7;r:68px;stroke-width:2} 100%{opacity:0;r:98px;stroke-width:0.3} }
+              .radar { animation: radarSpin 3.5s linear infinite; transform-origin: 100px 100px; }
+              @keyframes radarSpin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+              .wave1 { animation: waveFlow 2s ease 0s infinite; }
+              .wave2 { animation: waveFlow 2s ease 0.55s infinite; }
+              .wave3 { animation: waveFlow 2s ease 1.1s infinite; }
+              @keyframes waveFlow { 0%{opacity:0;stroke-dashoffset:80} 40%{opacity:1} 100%{opacity:0;stroke-dashoffset:0} }
+              .btDot1 { animation: btBlink 1.5s ease infinite; }
+              .btDot2 { animation: btBlink 1.5s ease 0.75s infinite; }
+              @keyframes btBlink { 0%,100%{opacity:1} 50%{opacity:0.1} }
+              .shieldGlow { animation: shGlow 3s ease infinite; }
+              @keyframes shGlow { 0%,100%{opacity:1} 50%{opacity:0.85} }
+              .lockBounce { animation: lkPulse 3s ease infinite; transform-origin: 100px 140px; }
+              @keyframes lkPulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+            </style>
+          </defs>
+          <circle cx="100" cy="100" r="96" fill="url(#bgGrad)" stroke="#1f6feb" stroke-width="1.5"/>
+          <circle cx="100" cy="100" r="96" fill="url(#glowBg)"/>
+          <circle class="pulse1" cx="100" cy="100" r="68" stroke="#58a6ff" stroke-width="2" fill="none"/>
+          <circle class="pulse2" cx="100" cy="100" r="68" stroke="#39d0d8" stroke-width="1.5" fill="none"/>
+          <circle class="pulse3" cx="100" cy="100" r="68" stroke="#bc8cff" stroke-width="1" fill="none"/>
+          <line x1="100" y1="18" x2="100" y2="182" stroke="#58a6ff" stroke-width="0.4" opacity="0.15"/>
+          <line x1="18" y1="100" x2="182" y2="100" stroke="#58a6ff" stroke-width="0.4" opacity="0.15"/>
+          <circle cx="100" cy="100" r="40" stroke="#58a6ff" stroke-width="0.4" fill="none" opacity="0.12"/>
+          <circle cx="100" cy="100" r="65" stroke="#58a6ff" stroke-width="0.4" fill="none" opacity="0.08"/>
+          <g class="radar">
+            <line x1="100" y1="100" x2="100" y2="35" stroke="#58a6ff" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>
+            <line x1="100" y1="100" x2="138" y2="46" stroke="#58a6ff" stroke-width="1" stroke-linecap="round" opacity="0.3"/>
+          </g>
+          <path class="wave1" d="M44 74 Q30 100 44 126" stroke="#58a6ff" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="80"/>
+          <path class="wave2" d="M32 62 Q12 100 32 138" stroke="#58a6ff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="80" opacity="0.7"/>
+          <path class="wave3" d="M20 50 Q-6 100 20 150" stroke="#58a6ff" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="80" opacity="0.4"/>
+          <path class="wave2" d="M156 74 Q170 100 156 126" stroke="#39d0d8" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="80"/>
+          <path class="wave3" d="M168 62 Q188 100 168 138" stroke="#39d0d8" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="80" opacity="0.7"/>
+          <path class="wave1" d="M180 50 Q206 100 180 150" stroke="#39d0d8" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="80" opacity="0.4"/>
+          <g class="shieldGlow" filter="url(#shieldShadow)">
+            <path d="M100 28 L148 48 L148 95 C148 128 128 152 100 164 C72 152 52 128 52 95 L52 48 Z" fill="url(#shieldGrad)" stroke="#1f6feb" stroke-width="2.5"/>
+            <path d="M78 46 L100 37 L122 46 L122 82 C122 100 114 114 100 120 C86 114 78 100 78 82 Z" fill="rgba(88,166,255,0.10)" stroke="rgba(88,166,255,0.25)" stroke-width="1"/>
+            <path d="M100 28 L148 48 L148 58 L100 38 L52 58 L52 48 Z" fill="rgba(255,255,255,0.06)"/>
+          </g>
+          <g filter="url(#glow)" transform="translate(86, 62) scale(1.15)">
+            <line x1="12" y1="0" x2="12" y2="38" stroke="#bc8cff" stroke-width="3.5" stroke-linecap="round"/>
+            <polyline points="12,0 24,10 12,19 24,29 12,38" stroke="#bc8cff" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+            <circle class="btDot1" cx="2" cy="7" r="3" fill="#bc8cff"/>
+            <circle class="btDot2" cx="2" cy="31" r="3" fill="#bc8cff"/>
+          </g>
+          <circle cx="100" cy="100" r="14" fill="url(#coreGrad)" filter="url(#softglow)"/>
+          <circle cx="100" cy="100" r="8" fill="#79c0ff"/>
+          <circle cx="100" cy="100" r="4" fill="white" opacity="0.95"/>
+          <circle cx="100" cy="100" r="14" stroke="#58a6ff" stroke-width="1" fill="none" opacity="0.6"/>
+          <g class="lockBounce" transform="translate(82, 128)">
+            <rect x="0" y="9" width="36" height="24" rx="5" fill="rgba(88,166,255,0.2)" stroke="#58a6ff" stroke-width="2"/>
+            <path d="M7 9 C7 1.5 29 1.5 29 9" stroke="#58a6ff" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <circle cx="18" cy="21" r="4" fill="#58a6ff"/>
+            <line x1="18" y1="21" x2="18" y2="28" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round"/>
+          </g>
+          <circle cx="38" cy="38" r="2" fill="#58a6ff" opacity="0.4"/>
+          <circle cx="162" cy="38" r="2" fill="#39d0d8" opacity="0.4"/>
+          <circle cx="38" cy="162" r="2" fill="#58a6ff" opacity="0.4"/>
+          <circle cx="162" cy="162" r="2" fill="#39d0d8" opacity="0.4"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Smart Anti-Cheating System</h1>
+        <p>Détection WiFi · Bluetooth · Hotspot — ESP32</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle" onclick="toggleTheme()" title="Basculer mode sombre/clair">
+        <span class="theme-toggle-label" id="theme-label">☀️ Clair</span>
+        <div class="toggle-track">
+          <div class="toggle-thumb" id="toggle-thumb">☀️</div>
+        </div>
+      </div>
+      <div class="live-badge inactive" id="live-badge">
+        <div class="live-dot" style="background:var(--text2);animation:none"></div>
+        <span id="live-text">INACTIF</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ADMIN PANEL -->
+  <div class="admin-panel">
+    <div class="admin-title">⚙️ Configuration de l'examen — Administration</div>
+    <div class="admin-grid">
+      <div class="admin-field">
+        <div class="input-label">🏫 Salle d'examen</div>
+        <input class="input" id="cfg-salle" placeholder="ex: Salle B12" />
+      </div>
+      <div class="admin-field">
+        <div class="input-label">📚 Module / Matière</div>
+        <input class="input" id="cfg-module" placeholder="ex: Algorithmique" />
+      </div>
+      <div class="admin-field">
+        <div class="input-label">🕐 Heure de début</div>
+        <input class="input" id="cfg-heure" type="time" value="08:00" />
+      </div>
+      <div class="admin-field duration-field">
+        <div class="input-label">⏳ Durée (minutes)</div>
+        <input class="input" id="cfg-duree" type="number" min="10" max="360" value="90" placeholder="ex: 90" oninput="previewDuration(this.value)" />
+        <div class="duration-hint">Saisie réservée à l'enseignant</div>
+      </div>
+    </div>
+    <div class="admin-footer">
+      <div class="exam-info" id="exam-info" style="display:none">
+        <span>🏫 <strong id="info-salle">—</strong></span>
+        <span>📚 <strong id="info-module">—</strong></span>
+        <span>🕐 Début : <strong id="info-heure">—</strong></span>
+        <span>⏳ Durée : <strong id="info-duree">—</strong></span>
+        <span>🏁 Fin : <strong id="info-fin">—</strong></span>
+      </div>
+      <div id="exam-info-placeholder" style="font-size:12px;color:var(--text2)">Remplissez les champs puis activez le système.</div>
+      <button class="btn-activate off" id="btn-activate" onclick="toggleSystem()">
+        <span id="btn-icon">▶️</span> <span id="btn-label">Activer le système</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- TIMER BAR -->
+  <div class="timer-bar" id="timer-bar">
+    <div class="timer-top">
+      <span class="timer-label">⏱️ Temps restant avant export automatique</span>
+      <div style="display:flex;align-items:center;gap:16px">
+        <span class="timer-meta" id="timer-meta"></span>
+        <span class="timer-countdown" id="countdown">00:00:00</span>
+      </div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill" style="width:100%"></div>
+    </div>
+  </div>
+
+  <!-- ALERT BANNER -->
+  <div id="alert-banner">⚠️ <span id="alert-text">Suspect détecté !</span></div>
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="stat blue"><div class="stat-icon">📱</div><div class="stat-num" id="s-total">0</div><div class="stat-label">Total détectés</div></div>
+    <div class="stat red"><div class="stat-icon">🚨</div><div class="stat-num" id="s-suspect">0</div><div class="stat-label">Suspects</div></div>
+    <div class="stat green"><div class="stat-icon">📶</div><div class="stat-num" id="s-wifi">0</div><div class="stat-label">WiFi détectés</div></div>
+    <div class="stat orange"><div class="stat-icon">🔵</div><div class="stat-num" id="s-bt">0</div><div class="stat-label">Bluetooth</div></div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">📡 Appareils détectés</span>
+          <button class="btn btn-blue" id="btn-scan" onclick="runScan()" disabled>🔍 Scanner</button>
+        </div>
+        <table>
+          <thead><tr>
+            <th>Appareil</th><th>Type</th>
+            <th>Signal <span title="Fort = très proche et dangereux · Moyen = dans la salle · Faible = loin" style="cursor:help">ℹ️</span></th>
+            <th>Heure</th><th>Statut</th>
+          </tr></thead>
+          <tbody id="tbl">
+            <tr><td colspan="5"><div class="idle-msg"><div class="idle-icon">🔒</div><p>Système inactif — Activez l'examen pour démarrer la détection</p></div></td></tr>
+          </tbody>
+        </table>
+        <div class="signal-legend">
+          <strong style="color:var(--text)">Signal RSSI :</strong>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--red)"></div> Fort (proche de 0) = l'appareil est très proche → dangereux</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--orange)"></div> Moyen = dans la salle</div>
+          <div class="leg-item"><div class="leg-dot" style="background:#cbd5e0"></div> Faible = loin, moins dangereux</div>
+        </div>
+        <div class="export-row">
+          <button class="btn btn-green" id="btn-export" onclick="exportCSV(false)" disabled>⬇️ Exporter CSV</button>
+          <button class="btn btn-red" id="btn-clear" onclick="clearAll()" disabled>🗑️ Effacer tout</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="card">
+        <div class="card-header"><span class="card-title">📋 Journal des événements</span></div>
+        <div class="log-body" id="log"><div class="log-line"><span class="log-time">--:--:--</span><span class="log-info">En attente d'activation...</span></div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let allDevices = [];
+let audioCtx = null;
+let systemActive = false;
+let examDuration = 90 * 60;
+let timerRemaining = examDuration;
+let timerInterval = null;
+let scanInterval = null;
+let examConfig = {};
+
+// Init countdown display to match default duration input
+window.addEventListener('DOMContentLoaded', () => {
+  previewDuration(document.getElementById('cfg-duree').value);
+  // Restore saved theme
+  if (localStorage.getItem('theme') === 'dark') applyDark();
+});
+
+function applyDark() {
+  document.body.classList.add('dark');
+  document.getElementById('theme-label').textContent = '🌙 Sombre';
+  document.getElementById('toggle-thumb').textContent = '🌙';
+}
+
+function applyLight() {
+  document.body.classList.remove('dark');
+  document.getElementById('theme-label').textContent = '☀️ Clair';
+  document.getElementById('toggle-thumb').textContent = '☀️';
+}
+
+function toggleTheme() {
+  if (document.body.classList.contains('dark')) {
+    applyLight();
+    localStorage.setItem('theme', 'light');
+  } else {
+    applyDark();
+    localStorage.setItem('theme', 'dark');
+  }
+}
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function beep() {
+  try {
+    const ctx = getAudioCtx();
+    [0, 0.3, 0.6].forEach(t => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.5, ctx.currentTime + t);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + t + 0.25);
+      osc.start(ctx.currentTime + t);
+      osc.stop(ctx.currentTime + t + 0.25);
+    });
+  } catch(e) {}
+}
+
+function flashAlert(name) {
+  const overlay = document.getElementById('alert-overlay');
+  overlay.classList.remove('active');
+  void overlay.offsetWidth;
+  overlay.classList.add('active');
+  setTimeout(() => overlay.classList.remove('active'), 1500);
+  const banner = document.getElementById('alert-banner');
+  document.getElementById('alert-text').textContent = `SUSPECT DÉTECTÉ : ${name}`;
+  banner.classList.add('show');
+  setTimeout(() => banner.classList.remove('show'), 4000);
+  beep();
+}
+
+function showToast(msg, duration = 4000) {
+  const toast = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), duration);
+}
+
+function getTime() { return new Date().toLocaleTimeString('fr-FR'); }
+
+function addLog(msg, type = 'info') {
+  const log = document.getElementById('log');
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="log-time">${getTime()}</span><span class="log-${type}">${msg}</span>`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+function isSuspect(d) { return d.type === 'HOTSPOT' || d.rssi > -55; }
+
+function getSignalHTML(rssi) {
+  const cls = rssi > -55 ? 'sig-strong' : rssi > -70 ? 'sig-medium' : 'sig-weak';
+  const active = rssi > -55 ? 4 : rssi > -70 ? 2 : 1;
+  const bars = [5,8,12,16].map((h,i) =>
+    `<div class="signal-bar" style="height:${h}px;opacity:${i<active?1:0.2}"></div>`).join('');
+  const label = rssi > -55 ? '🔴 Fort' : rssi > -70 ? '🟡 Moyen' : '⚪ Faible';
+  return `<div class="signal-wrap ${cls}"><div class="signal-bars">${bars}</div><span class="signal-text">${rssi} dBm &nbsp;${label}</span></div>`;
+}
+
+function getTypeBadge(type) {
+  if (type==='HOTSPOT') return `<span class="badge badge-hotspot">🔥 Hotspot</span>`;
+  if (type==='BT') return `<span class="badge badge-bt">🔵 Bluetooth</span>`;
+  return `<span class="badge badge-wifi">📶 WiFi</span>`;
+}
+
+function addDevice(d) {
+  if (!systemActive) return;
+  d.time = getTime();
+  allDevices.push(d);
+  const tbl = document.getElementById('tbl');
+  const idleRow = tbl.querySelector('td[colspan]');
+  if (idleRow) idleRow.closest('tr').remove();
+
+  const tr = document.createElement('tr');
+  const suspect = isSuspect(d);
+  tr.className = `new-row${suspect?' suspect-row':''}`;
+  tr.innerHTML = `
+    <td class="device-name">${d.name}</td>
+    <td>${getTypeBadge(d.type)}</td>
+    <td>${getSignalHTML(d.rssi)}</td>
+    <td style="color:var(--text2);font-family:'DM Mono',monospace;font-size:12px">${d.time}</td>
+    <td>${suspect ? '<span class="status-bad">🚨 Suspect</span>' : '<span class="status-ok">✅ OK</span>'}</td>`;
+  tbl.insertBefore(tr, tbl.firstChild);
+
+  const suspects = allDevices.filter(x=>isSuspect(x)).length;
+  const wifi = allDevices.filter(x=>x.type==='WIFI'||x.type==='HOTSPOT').length;
+  const bt = allDevices.filter(x=>x.type==='BT').length;
+  document.getElementById('s-total').textContent = allDevices.length;
+  document.getElementById('s-suspect').textContent = suspects;
+  document.getElementById('s-wifi').textContent = wifi;
+  document.getElementById('s-bt').textContent = bt;
+
+  if (suspect) { addLog(`⚠️ SUSPECT: ${d.name} (${d.rssi} dBm)`, 'danger'); flashAlert(d.name); }
+  else addLog(`Détecté: ${d.name} — ${d.type}`, 'ok');
+}
+
+const fakeDevices = [
+  {name:"iPhone_Ahmed",   type:"HOTSPOT", rssi:-42},
+  {name:"AndroidAP_9921", type:"HOTSPOT", rssi:-50},
+  {name:"Redmi_Karim",    type:"WIFI",    rssi:-55},
+  {name:"Samsung_BT",     type:"BT",      rssi:-62},
+  {name:"LAPTOP-EXAM",    type:"WIFI",    rssi:-71},
+  {name:"JBL_Clip4",      type:"BT",      rssi:-76},
+  {name:"TP-Link_Salle",  type:"WIFI",    rssi:-82},
+];
+
+function runScan() {
+  if (!systemActive) return;
+  addLog('Scan en cours...', 'info');
+  const devices = [...fakeDevices].sort(()=>Math.random()-0.5).slice(0, Math.floor(Math.random()*3)+2);
+  devices.forEach((d,i) => setTimeout(()=>addDevice({...d}), i*400));
+}
+
+function exportCSV(auto = false) {
+  const rows = [['Salle','Module','Heure début','Durée (min)','Heure','Nom','Type','RSSI (dBm)','Suspect']];
+  const salle = examConfig.salle || '—';
+  const module_ = examConfig.module || '—';
+  const heure = examConfig.heure || '—';
+  const duree = examConfig.duree || '—';
+
+  if (allDevices.length === 0) {
+    rows.push([salle, module_, heure, duree, '—', '(Aucun appareil détecté)', '—', '—', '—']);
+  } else {
+    allDevices.forEach(d => rows.push([salle, module_, heure, duree, d.time, d.name, d.type, d.rssi, isSuspect(d)?'OUI':'NON']));
+  }
+
+  const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  const date = new Date().toLocaleDateString('fr-FR').replace(/\//g,'-');
+  const filename = `detection_${salle.replace(/\s+/g,'_')}_${module_.replace(/\s+/g,'_')}_${date}.csv`;
+
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,\uFEFF' + encodeURIComponent(csv);
+  a.download = filename;
+  a.click();
+
+  if (auto) {
+    addLog('📤 Export CSV automatique — Fin d\'examen', 'info');
+    showToast(`✅ Export automatique : ${filename}`, 6000);
+  } else {
+    addLog('CSV exporté manuellement.', 'info');
+    showToast(`📥 Fichier exporté : ${filename}`);
+  }
+}
+
+function clearAll() {
+  if (!confirm('Effacer toutes les données de détection ?')) return;
+  allDevices = [];
+  document.getElementById('tbl').innerHTML = '<tr><td colspan="5"><div class="idle-msg"><div class="idle-icon">📭</div><p>Aucun appareil détecté pour le moment</p></div></td></tr>';
+  document.getElementById('log').innerHTML = '';
+  ['s-total','s-suspect','s-wifi','s-bt'].forEach(id=>document.getElementById(id).textContent='0');
+  addLog('Données effacées.', 'warn');
+}
+
+function formatTime(s) {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return [h,m,sec].map(v=>String(v).padStart(2,'0')).join(':');
+}
+
+function addMinutes(timeStr, mins) {
+  const [h, m] = timeStr.split(':').map(Number);
+  const total = h * 60 + m + mins;
+  return `${String(Math.floor(total/60)%24).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`;
+}
+
+function previewDuration(val) {
+  const mins = parseInt(val, 10);
+  if (!isNaN(mins) && mins >= 1 && mins <= 360) {
+    document.getElementById('countdown').textContent = formatTime(mins * 60);
+  }
+}
+
+function startTimer(durationSeconds) {
+  timerRemaining = durationSeconds;
+  examDuration = durationSeconds;
+  const timerBar = document.getElementById('timer-bar');
+  timerBar.classList.add('show');
+
+  // Set countdown immediately to exact value
+  document.getElementById('countdown').textContent = formatTime(durationSeconds);
+
+  const totalMin = Math.floor(durationSeconds / 60);
+  document.getElementById('timer-meta').textContent = `Durée totale : ${totalMin} min`;
+
+  timerInterval = setInterval(() => {
+    timerRemaining--;
+    const pct = (timerRemaining / examDuration) * 100;
+    const cd = document.getElementById('countdown');
+    const pf = document.getElementById('progress-fill');
+
+    cd.textContent = formatTime(timerRemaining);
+    pf.style.width = pct + '%';
+
+    if (timerRemaining <= 300) {
+      cd.className = 'timer-countdown critical';
+      pf.className = 'progress-fill critical';
+    } else if (timerRemaining <= 900) {
+      cd.className = 'timer-countdown warning';
+      pf.className = 'progress-fill warning';
+    }
+
+    if (timerRemaining <= 0) {
+      clearInterval(timerInterval);
+      exportCSV(true);
+      stopSystem();
+    }
+  }, 1000);
+}
+
+function toggleSystem() {
+  if (!systemActive) {
+    activateSystem();
+  } else {
+    if (confirm('Désactiver le système ? Un export CSV sera déclenché.')) {
+      exportCSV(true);
+      stopSystem();
+    }
+  }
+}
+
+function activateSystem() {
+  const salle = document.getElementById('cfg-salle').value.trim();
+  const module_ = document.getElementById('cfg-module').value.trim();
+  const heure = document.getElementById('cfg-heure').value;
+  const dureeRaw = parseInt(document.getElementById('cfg-duree').value, 10);
+
+  if (!salle || !module_) {
+    alert('⚠️ Veuillez remplir la salle et le module avant d\'activer le système.');
+    return;
+  }
+
+  if (isNaN(dureeRaw) || dureeRaw < 10 || dureeRaw > 360) {
+    alert('⚠️ Veuillez saisir une durée valide entre 10 et 360 minutes.');
+    document.getElementById('cfg-duree').focus();
+    return;
+  }
+
+  const durationSeconds = dureeRaw * 60;
+  examConfig = { salle, module: module_, heure, duree: dureeRaw };
+  systemActive = true;
+
+  // Lock all admin fields including duration
+  ['cfg-salle','cfg-module','cfg-heure','cfg-duree'].forEach(id => document.getElementById(id).disabled = true);
+
+  // Show exam info summary
+  document.getElementById('exam-info').style.display = 'flex';
+  document.getElementById('exam-info-placeholder').style.display = 'none';
+  document.getElementById('info-salle').textContent = salle;
+  document.getElementById('info-module').textContent = module_;
+  document.getElementById('info-heure').textContent = heure;
+  document.getElementById('info-duree').textContent = `${dureeRaw} min`;
+  document.getElementById('info-fin').textContent = addMinutes(heure, dureeRaw);
+
+  // Update live badge
+  const badge = document.getElementById('live-badge');
+  badge.className = 'live-badge';
+  badge.querySelector('.live-dot').style = '';
+  document.getElementById('live-text').textContent = 'EN DIRECT';
+
+  // Update activate button
+  const btn = document.getElementById('btn-activate');
+  btn.className = 'btn-activate on';
+  document.getElementById('btn-icon').textContent = '⏹️';
+  document.getElementById('btn-label').textContent = 'Arrêter le système';
+
+  // Enable action controls
+  document.getElementById('btn-scan').disabled = false;
+  document.getElementById('btn-export').disabled = false;
+  document.getElementById('btn-clear').disabled = false;
+
+  // Clear idle row
+  document.getElementById('tbl').innerHTML = '';
+
+  addLog(`✅ Système activé — Salle: ${salle} | Module: ${module_} | Début: ${heure} | Durée: ${dureeRaw} min`, 'ok');
+  startTimer(durationSeconds);
+  runScan();
+  scanInterval = setInterval(runScan, 15000);
+}
+
+function stopSystem() {
+  systemActive = false;
+  if (scanInterval) { clearInterval(scanInterval); scanInterval = null; }
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+
+  // Unlock all fields
+  ['cfg-salle','cfg-module','cfg-heure','cfg-duree'].forEach(id => document.getElementById(id).disabled = false);
+
+  // Reset live badge
+  const badge = document.getElementById('live-badge');
+  badge.className = 'live-badge inactive';
+  badge.querySelector('.live-dot').style.cssText = 'background:var(--text2);animation:none';
+  document.getElementById('live-text').textContent = 'INACTIF';
+
+  // Reset activate button
+  const btn = document.getElementById('btn-activate');
+  btn.className = 'btn-activate off';
+  document.getElementById('btn-icon').textContent = '▶️';
+  document.getElementById('btn-label').textContent = 'Activer le système';
+
+  // Disable action controls
+  document.getElementById('btn-scan').disabled = true;
+  document.getElementById('btn-export').disabled = true;
+  document.getElementById('btn-clear').disabled = true;
+
+  document.getElementById('timer-bar').classList.remove('show');
+  addLog('🔴 Système désactivé.', 'warn');
+}
+</script>
+</body>
+</html>
